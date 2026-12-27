@@ -114,6 +114,10 @@ class Emanate:
         except OSError:
             return False
 
+    def _report_skip(self, reason: str, path: Path) -> None:
+        if self.conf.get('verbose'):
+            print(f"{reason}: {path}", file=sys.stderr)
+
     def valid_file(self, path_obj: Path) -> bool:
         """Check whether a given path is covered by an ignore glob.
 
@@ -129,6 +133,7 @@ class Emanate:
                 ignore_patterns.append(pattern / "*")
 
         if any(fnmatch(path, str(pattern)) for pattern in ignore_patterns):
+            self._report_skip("Ignored", path_obj)
             return False
 
         if path_obj.is_dir():
@@ -181,19 +186,24 @@ class Emanate:
 
     def create(self) -> Execution:
         """Create symbolic links."""
-        # Ignore files that are already linked.
-        gen = filter(lambda p: not (p.dest.exists() and p.src.samefile(p.dest)),
-                     self._files())
+        def needs_link(pair: FilePair) -> bool:
+            if pair.dest.exists() and pair.src.samefile(pair.dest):
+                self._report_skip("Already linked", pair.dest)
+                return False
+            return True
 
         return Execution(self._add_symlink,
                          FilePair.print_add,
-                         gen)
+                         filter(needs_link, self._files()))
 
     def clean(self) -> Execution:
         """Remove symbolic links."""
-        # Skip non-existing files.
-        gen = filter(lambda p: p.dest.exists(), self._files())
+        def exists(pair: FilePair) -> bool:
+            if pair.dest.exists():
+                return True
+            self._report_skip("Missing destination", pair.dest)
+            return False
 
         return Execution(FilePair.del_symlink,
                          FilePair.print_del,
-                         gen)
+                         filter(exists, self._files()))
