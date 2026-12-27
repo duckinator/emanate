@@ -52,6 +52,16 @@ drwxr-xr-x.  8 pup pup 4096 Jun  3 12:10 .git/
 # TODO: Write .bashrc.
 ```
 
+Use `-v` or `--verbose` before the subcommand to see which configuration
+file Emanate looks for, the source and destination directories, and why
+files are skipped. Diagnostics go to standard error, so the usual list of
+actions on standard output stays the same.
+
+```
+$ emanate --verbose --dry-run create
+$ emanate -v --dry-run clean
+```
+
 ## Contributing
 
 Bug reports and pull requests are welcome on GitHub at https://github.com/duckinator/emanate.

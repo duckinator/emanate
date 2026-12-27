@@ -20,8 +20,10 @@ directory, allowing usages such as:
 See `emanate --help` for all command-line options.
 
 """
-from argparse import ArgumentParser, SUPPRESS
+import sys
+from argparse import SUPPRESS, ArgumentParser
 from pathlib import Path
+
 from . import Emanate, __author__, __version__
 from .config import Config
 
@@ -34,6 +36,10 @@ def _arg_parser():
     argparser.add_argument("--destination",
                            metavar="DESTINATION",
                            help="Directory containing the symbolic links.")
+    argparser.add_argument("-v", "--verbose",
+                           action="store_true",
+                           default=False,
+                           help="Report configuration paths and skipped files on stderr.")
     argparser.add_argument("--dry-run",
                            action="store_false",
                            default=True,
@@ -93,10 +99,19 @@ def main(args=None):
     if args.config is None:
         args.config = args.source / "emanate.json"
 
+    has_config = args.config.exists()
+    if args.verbose:
+        label = "Config" if has_config else "Config not found"
+        print(f"{label}: {args.config.absolute()}", file=sys.stderr)
+
     emanate = Emanate(
-        Config.from_json(args.config) if args.config.exists() else None,
+        Config.from_json(args.config) if has_config else None,
         Config(vars(args)).resolve(Path.cwd()),
     )
+
+    if args.verbose:
+        print(f"Source: {emanate.conf.source}", file=sys.stderr)
+        print(f"Destination: {emanate.dest}", file=sys.stderr)
 
     if args.command is None or args.command == 'create':
         execute = emanate.create()

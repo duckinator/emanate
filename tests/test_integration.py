@@ -126,3 +126,49 @@ def test_clean():
             assert (tmpdir / 'src' / filename).exists()
 
         assert (tmpdir / 'src' / 'emanate.json').exists()
+
+
+def test_verbose_create(tmp_path, capsys):
+    src = tmp_path / 'src'
+    dest = tmp_path / 'dest'
+    src.mkdir()
+    dest.mkdir()
+    config = src / 'emanate.json'
+    config.write_text(json.dumps({'ignore': ['notes']}))
+    (src / 'notes').touch()
+    (src / 'file').touch()
+    args = ['--source', str(src), '--destination', str(dest)]
+
+    cli.main([*args, '--dry-run'])
+    quiet = capsys.readouterr()
+    assert not quiet.err
+    assert quiet.out
+
+    cli.main([*args, '--verbose', '--dry-run'])
+    verbose = capsys.readouterr()
+    assert verbose.out == quiet.out
+    assert f'Config: {config}' in verbose.err
+    assert f'Source: {src}' in verbose.err
+    assert f'Destination: {dest}' in verbose.err
+    assert f"Ignored: {src / 'notes'}" in verbose.err
+    assert not (dest / 'file').is_symlink()
+
+    cli.main(args)
+    assert not capsys.readouterr().err
+    cli.main([*args, '-v', 'create'])
+    repeated = capsys.readouterr()
+    assert not repeated.out
+    assert f"Already linked: {dest / 'file'}" in repeated.err
+
+
+def test_verbose_clean_without_config(tmp_path, capsys):
+    src = tmp_path / 'src'
+    dest = tmp_path / 'dest'
+    src.mkdir()
+    dest.mkdir()
+    (src / 'file').touch()
+    cli.main(['-v', '--source', str(src), '--destination', str(dest), 'clean'])
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert f"Config not found: {src / 'emanate.json'}" in captured.err
+    assert f"Missing destination: {dest / 'file'}" in captured.err
