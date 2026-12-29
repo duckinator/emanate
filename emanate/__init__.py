@@ -99,6 +99,7 @@ class Emanate:
         self.conf = Config.defaults(explicit_configs.get('source')).merge(
             explicit_configs,
         )
+        self._resolved_source = self.conf.source.resolve()
 
     @property
     def dest(self) -> Path:
@@ -120,7 +121,13 @@ class Emanate:
         As a side effect, if the path is a directory, it is created
         in the destination directory.
         """
-        path = str(path_obj.absolute())
+        paths = [str(path_obj.absolute())]
+        # Config.from_json resolves the config directory, but --source
+        # can still contain ".." or a symlink. Preserve the link target.
+        if self._resolved_source != self.conf.source and path_obj.is_relative_to(self.conf.source):
+            relative = path_obj.relative_to(self.conf.source)
+            paths.append(str(self._resolved_source / relative))
+
         ignore_patterns = []
         for pattern in self.conf.ignore:
             ignore_patterns.append(pattern)
@@ -128,7 +135,7 @@ class Emanate:
             if Emanate._is_dir(pattern):
                 ignore_patterns.append(pattern / "*")
 
-        if any(fnmatch(path, str(pattern)) for pattern in ignore_patterns):
+        if any(fnmatch(path, str(pattern)) for path in paths for pattern in ignore_patterns):
             return False
 
         if path_obj.is_dir():
