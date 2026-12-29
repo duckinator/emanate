@@ -126,3 +126,36 @@ def test_clean():
             assert (tmpdir / 'src' / filename).exists()
 
         assert (tmpdir / 'src' / 'emanate.json').exists()
+
+
+def test_ignored_directory_with_parent_reference(tmp_path):
+    """Ignore directories even when --source contains '..' (issue #267)."""
+    src = tmp_path / 'src'
+    dest = tmp_path / 'dest'
+    dest.mkdir()
+    (src / 'scripts').mkdir(parents=True)
+    (src / 'scripts' / 'run').touch()
+    (src / 'keep').touch()
+    (src / 'emanate.json').write_text(json.dumps({'ignore': ['scripts']}))
+
+    with chdir(dest):
+        main('--source', Path('..') / 'src', '--destination', dest)
+
+    assert not (dest / 'scripts').exists()
+    assert (dest / 'keep').samefile(src / 'keep')
+
+
+def test_ignored_directory_with_symlinked_source(tmp_path):
+    src = tmp_path / 'src'
+    alias = tmp_path / 'alias'
+    dest = tmp_path / 'dest'
+    dest.mkdir()
+    (src / 'scripts').mkdir(parents=True)
+    (src / 'keep').touch()
+    (src / 'emanate.json').write_text(json.dumps({'ignore': ['scripts']}))
+    alias.symlink_to(src, target_is_directory=True)
+
+    main('--source', alias, '--destination', dest)
+
+    assert not (dest / 'scripts').exists()
+    assert (dest / 'keep').readlink() == alias / 'keep'
